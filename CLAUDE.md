@@ -13,11 +13,14 @@ Instrucciones específicas de este proyecto. Complementan el CLAUDE.md principal
 3. Guardar versión con Git: `git add -A` + `git commit -m "descripción"`.
 
 ## Especificaciones
-- **Formato / plataforma:** {{ej. 1080×1920 vertical, Reels}}
-- **Duración / alcance:** {{ej. 30 s}}
-- **Estilo visual:** {{colores, tipografías, referencias}}
-- **Tecnología:** {{Remotion / FFmpeg / HTML+CSS / Vite / Next.js / Node / PowerShell}}
-- **Voz / audio:** {{voz ElevenLabs, música, licencia}}
+- **Formato / plataforma:** app web instalable (PWA) para el celular Android (Chrome); servidor en el PC.
+- **Alcance:** voz + chat con IA, recordatorios/resumen diario, control del PC, ideas de contenido (por fases).
+- **Estilo visual:** HUD oscuro (#05080d) con cian (#38d6ff), núcleo circular animado.
+- **Tecnología:** Node.js sin dependencias (`src/server.mjs`) + HTML/CSS/JS en `public/`. IA: OpenRouter.
+- **Voz / audio:** Web Speech API del navegador (reconocimiento y síntesis), gratis.
 
 ## Decisiones fijas
-- {{Lo que ya se decidió y no debe cambiarse sin consultar.}}
+- Sin paquetes npm salvo necesidad real; sin OpenJarvis ni Ollama (4 GB de RAM).
+- La clave de OpenRouter nunca va al navegador; todo `/api/` exige `JARVIS_CLAVE`.
+- Control del PC solo con lista blanca de acciones; nunca ejecutar comandos libres recibidos desde el celular.
+- No exponer el servidor a internet abierto: acceso al celular por Tailscale (red privada).

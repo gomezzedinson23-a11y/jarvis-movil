@@ -1,0 +1,105 @@
+:root {
+  --fondo: #05080d;
+  --panel: #0c131c;
+  --borde: #1b2a3a;
+  --cian: #38d6ff;
+  --cian-suave: rgba(56, 214, 255, 0.15);
+  --texto: #e6f1f8;
+  --apagado: #7c8fa1;
+  --rojo: #ff5a6a;
+  --naranja: #ffb547;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: radial-gradient(ellipse at 50% 85%, #0b1a26 0%, var(--fondo) 60%);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
+
+/* ---------- Acceso ---------- */
+.acceso { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.tarjeta-acceso {
+  width: min(360px, 100%); display: grid; gap: 14px; text-align: center;
+  background: var(--panel); border: 1px solid var(--borde); border-radius: 18px; padding: 32px 24px;
+}
+.tarjeta-acceso h1 { letter-spacing: .4em; color: var(--cian); font-weight: 600; }
+.tarjeta-acceso p { color: var(--apagado); font-size: .95rem; }
+.tarjeta-acceso input, .entrada input {
+  width: 100%; background: #070c12; color: var(--texto); border: 1px solid var(--borde);
+  border-radius: 12px; padding: 14px; font-size: 16px; outline: none;
+}
+.tarjeta-acceso input:focus, .entrada input:focus { border-color: var(--cian); }
+.tarjeta-acceso button {
+  background: var(--cian); color: #001018; border: 0; border-radius: 12px; padding: 14px; font-weight: 600;
+}
+.error { color: var(--rojo); min-height: 1.2em; font-size: .9rem; }
+
+/* ---------- App ---------- */
+.app {
+  height: 100dvh; display: grid; grid-template-rows: auto 1fr auto auto;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  max-width: 720px; margin: 0 auto; position: relative;
+}
+.barra { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--borde); }
+.marca { font-weight: 600; letter-spacing: .25em; color: var(--cian); font-size: .85rem; flex: 1; }
+.modos { display: flex; background: var(--panel); border: 1px solid var(--borde); border-radius: 999px; padding: 3px; }
+.modos button { background: none; border: 0; padding: 6px 14px; border-radius: 999px; font-size: .85rem; color: var(--apagado); }
+.modos button[aria-selected="true"] { background: var(--cian-suave); color: var(--cian); }
+.icono { background: none; border: 0; font-size: 1.4rem; width: 36px; height: 36px; border-radius: 50%; }
+
+.menu {
+  position: absolute; top: 58px; right: 12px; z-index: 5; display: grid; gap: 4px; min-width: 220px;
+  background: var(--panel); border: 1px solid var(--borde); border-radius: 14px; padding: 8px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.5);
+}
+.menu button, .menu .fila { background: none; border: 0; text-align: left; padding: 10px 12px; border-radius: 10px; display: flex; gap: 10px; align-items: center; }
+.menu button:hover { background: var(--cian-suave); }
+
+/* ---------- Chat ---------- */
+.chat { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
+.msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; white-space: pre-wrap; word-wrap: break-word; font-size: .97rem; }
+.msg.user { align-self: flex-end; background: #13324a; border-bottom-right-radius: 4px; }
+.msg.assistant { align-self: flex-start; background: var(--panel); border: 1px solid var(--borde); border-bottom-left-radius: 4px; }
+.msg.error { align-self: center; color: var(--rojo); background: none; font-size: .9rem; text-align: center; }
+.vacio { margin: auto; text-align: center; color: var(--apagado); font-size: .95rem; line-height: 1.6; }
+
+/* ---------- Núcleo (botón de voz) ---------- */
+.nucleo-zona { display: grid; justify-items: center; gap: 10px; padding: 8px 0 12px; }
+.estado { color: var(--apagado); font-size: .85rem; min-height: 1.2em; }
+.nucleo {
+  position: relative; width: 112px; height: 112px; border-radius: 50%; border: 0; background: none;
+  display: grid; place-items: center; touch-action: manipulation;
+}
+.anillo { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--cian); opacity: .35; }
+.a1 { inset: 0; border-style: dashed; animation: girar 18s linear infinite; }
+.a2 { inset: 12px; opacity: .55; border-width: 1px; animation: girar 10s linear infinite reverse; border-top-color: transparent; }
+.a3 { inset: 24px; opacity: .8; border-width: 3px; border-left-color: transparent; border-right-color: transparent; animation: girar 6s linear infinite; }
+.centro {
+  width: 36px; height: 36px; border-radius: 50%; background: var(--cian);
+  box-shadow: 0 0 18px var(--cian), 0 0 40px rgba(56,214,255,.35);
+  transition: transform .2s ease, background-color .2s ease;
+}
+.nucleo:active .centro { transform: scale(.9); }
+
+.app[data-estado="escuchando"] .centro { background: var(--rojo); box-shadow: 0 0 22px var(--rojo); animation: latir 1s ease-in-out infinite; }
+.app[data-estado="escuchando"] .anillo { border-color: var(--rojo); }
+.app[data-estado="pensando"] .a1, .app[data-estado="pensando"] .a2, .app[data-estado="pensando"] .a3 { animation-duration: 1.2s; }
+.app[data-estado="pensando"] .centro { background: var(--naranja); box-shadow: 0 0 22px var(--naranja); }
+.app[data-estado="hablando"] .centro { animation: latir .5s ease-in-out infinite; }
+
+@keyframes girar { to { transform: rotate(360deg); } }
+@keyframes latir { 50% { transform: scale(1.2); } }
+
+/* ---------- Entrada de texto ---------- */
+.entrada { display: flex; gap: 8px; padding: 0 16px 14px; }
+.entrada button { flex: 0 0 48px; border: 1px solid var(--borde); background: var(--panel); border-radius: 12px; color: var(--cian); font-size: 1.1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anillo, .centro { animation: none !important; }
+}
