@@ -20,10 +20,10 @@ y probar el micrófono y la voz en Chrome Android.
 
 ### 2026-12-09 — Sesión 1 (parte 2)
 **Hecho:**
--  creado con la clave de OpenRouter y una contraseña aleatoria ().
+- `.env` creado con la clave de OpenRouter y una contraseña aleatoria (`JARVIS_CLAVE`).
 - Probado con IA real: modo Asistente y modo Ideas responden en ~2-6 s y leen en voz alta.
--  en la petición: algunos modelos gratuitos gastaban todo el límite pensando y devolvían vacío.
-- Respuesta vacía ahora es un error (no se guarda en el historial). El estado ya no se queda en Pensando… si el navegador no tiene voz.
+- `reasoning: { enabled: false }` en la petición: algunos modelos gratuitos gastaban todo el límite pensando y devolvían vacío.
+- Respuesta vacía ahora es un error (no se guarda en el historial). El estado ya no se queda en "Pensando…" si el navegador no tiene voz.
 - Modo Ideas: no prometer curas, plazos ni resultados en productos de salud.
 
 **Decisiones:**
