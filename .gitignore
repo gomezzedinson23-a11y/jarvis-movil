@@ -1,0 +1,22 @@
+# Dependencias
+node_modules/
+
+# Claves y secretos
+.env
+.env.*
+!.env.example
+
+# Resultados y temporales (pesados, se pueden regenerar)
+out/*
+!out/.gitkeep
+.next/
+dist/
+build/
+.cache/
+*.tmp
+*.log
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
