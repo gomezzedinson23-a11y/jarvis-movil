@@ -4,12 +4,11 @@
 > Lo más reciente va arriba.
 
 ## ▶️ Próximo paso
-Fase 2: instalar Tailscale en el PC y en el celular (pedir permiso) para abrir Jarvis desde el celular por HTTPS
-y probar el micrófono y la voz en Chrome Android.
+Confirmar con el usuario que el micrófono, la voz y la instalación como app funcionan en su Android.
+Después, Fase 3: recordatorios y resumen diario (ntfy).
 
 ## Pendiente
-- [ ] Probar el micrófono y la voz en Chrome (en el PC funciona en localhost)
-- [ ] Fase 2 — Tailscale + HTTPS + instalar como app en el celular
+- [ ] Confirmar micrófono, voz e instalación como app en el celular
 - [ ] Fase 3 — Recordatorios y resumen diario (ntfy)
 - [ ] Fase 4 — Control del PC con lista blanca de acciones
 - [ ] Fase 5 — Modo ideas con contexto de canales/clientes
@@ -17,6 +16,18 @@ y probar el micrófono y la voz en Chrome Android.
 ---
 
 ## Historial
+
+### 2026-12-09 — Sesión 1 (parte 3)
+**Hecho:**
+- Fase 2: Tailscale 1.106.4 instalado (winget). PC `desktop-k55mm73` y celular Android `v2436` en la misma red.
+- `tailscale serve --bg 3333` → Jarvis en https://desktop-k55mm73.tail3d56c8.ts.net (solo dentro de la red de Tailscale).
+- `iniciar-jarvis.cmd`: doble clic para encender Jarvis.
+- "Entrenamiento": `perfil.md` (quién es Edinson, canales, clientes, estilos, reglas) + resumen en vivo de `PRODUCCION_IA/PROYECTOS.md`.
+  Se leen en cada mensaje: editarlos no requiere reiniciar. Probado: responde proyectos pendientes, canal correcto e ideas con su estilo.
+
+**Notas:**
+- Con `tailscale serve` todas las peticiones llegan desde 127.0.0.1: el bloqueo por intentos fallidos es común a todos los dispositivos.
+- `perfil.md` y la lista de proyectos se envían a modelos gratuitos (pueden registrar lo enviado): no poner datos sensibles.
 
 ### 2026-12-09 — Sesión 1 (parte 2)
 **Hecho:**

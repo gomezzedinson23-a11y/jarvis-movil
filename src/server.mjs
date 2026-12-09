@@ -45,17 +45,55 @@ const PERSONALIDAD = {
 Tus respuestas se leen en voz alta: sé breve (2 a 4 frases salvo que te pidan más), sin listas largas, sin tablas, sin emojis ni formato markdown.
 Si no sabes algo o necesitas datos en tiempo real que no tienes, dilo con honestidad.`,
   ideas: `Eres JARVIS en modo creativo: estratega de contenido para redes sociales (Reels, TikTok, Shorts, carruseles de Instagram y YouTube).
-Edinson produce videos con motion graphics, comerciales para marcas (como Vivesaludable) y tiene dos canales de YouTube: "Edinson Gómez" y "La Biblia Kids".
+Usa el perfil de Edinson (clientes, canales, estilos que le gustan) para que las ideas encajen con su trabajo.
 Da ideas concretas y accionables: ganchos de los primeros 3 segundos, estructura, texto en pantalla y llamado a la acción.
 En productos de salud, belleza o suplementos no prometas curas, plazos ni resultados garantizados (las plataformas y la ley lo prohíben): apela a beneficios, hábitos y emociones.
 Responde en español latino. Las respuestas se leen en voz alta: usa frases cortas, numera las ideas con palabras ("primera idea", "segunda idea"), sin markdown ni emojis.`,
 };
 
+// ---------- Contexto personal (se lee en cada mensaje: editar los archivos no requiere reiniciar) ----------
+const PERFIL = path.join(RAIZ, "perfil.md");
+const INDICE_PROYECTOS = path.resolve(RAIZ, "..", "..", "PROYECTOS.md");
+
+function leerPerfil() {
+  try {
+    return fs.readFileSync(PERFIL, "utf8").replace(/<!--[\s\S]*?-->/g, "").trim();
+  } catch {
+    return "";
+  }
+}
+
+// Resumen de PROYECTOS.md: "nombre (tipo): estado — fecha" por línea, sin rutas
+function leerProyectos() {
+  try {
+    return fs
+      .readFileSync(INDICE_PROYECTOS, "utf8")
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith("| ") && !l.startsWith("| Proyecto") && !l.startsWith("|---"))
+      .map((l) => l.split("|").map((c) => c.trim()))
+      .map(([, nombre, tipo, , estado, fecha]) => `- ${nombre} (${tipo}): ${estado} (último avance: ${fecha}; no es una fecha límite)`)
+      .join("\n");
+  } catch {
+    return "";
+  }
+}
+
+function contexto() {
+  const perfil = leerPerfil();
+  const proyectos = leerProyectos();
+  return [
+    perfil && `### Perfil de Edinson\n${perfil}`,
+    proyectos && `### Sus proyectos actuales (índice de PRODUCCION_IA; úsalo si pregunta qué tiene pendiente)\n${proyectos}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 // ---------- OpenRouter ----------
 async function preguntarIA(mensajes, modo) {
   const clave = process.env.OPENROUTER_API_KEY;
   if (!clave) throw Object.assign(new Error("Falta la clave de OpenRouter en el archivo .env del PC."), { estado: 503 });
-  const sistema = `${PERSONALIDAD[modo] || PERSONALIDAD.asistente}\nFecha y hora actual: ${hoy()}.`;
+  const sistema = `${PERSONALIDAD[modo] || PERSONALIDAD.asistente}\n\n${contexto()}\n\nFecha y hora actual: ${hoy()}.`;
   const cuerpo = {
     model: MODELOS[0],
     ...(MODELOS.length > 1 ? { models: MODELOS } : {}),

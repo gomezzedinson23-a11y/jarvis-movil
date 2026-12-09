@@ -30,7 +30,8 @@ Prueba sin clave de OpenRouter: `.env.prueba` (no se sube a Git) + configuració
 
 ## Fases
 - [x] Fase 1 — Chat por voz con IA (modos Asistente e Ideas), probado en el PC
-- [ ] Fase 2 — Conexión con el celular por HTTPS (Tailscale) e instalación como app
+- [x] Fase 2 — Conexión con el celular por HTTPS (Tailscale) e instalación como app
+- [x] Perfil personal (`perfil.md`) y lista de proyectos en vivo
 - [ ] Fase 3 — Recordatorios y resumen diario (notificaciones con ntfy)
 - [ ] Fase 4 — Control del PC con lista de acciones aprobadas
 - [ ] Fase 5 — Modo ideas con contexto de canales y clientes
