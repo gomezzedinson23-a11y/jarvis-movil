@@ -27,3 +27,7 @@ android/build/
 android/app/build/
 android/local.properties
 *.apk
+
+# Perfil personal (solo en este PC)
+perfil.md
+perfil.md.respaldo
