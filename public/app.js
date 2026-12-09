@@ -106,8 +106,8 @@ async function enviar(texto) {
     historial.push({ role: "assistant", content: respuesta });
     guardado.guardarHistorial(guardado.modo, historial);
     burbuja("assistant", respuesta);
+    ponerEstado("", "Toca el núcleo y habla"); // si la voz arranca, onstart cambia a "hablando"
     if (guardado.voz) hablar(respuesta);
-    else ponerEstado("", "Toca el núcleo y habla");
   } catch (err) {
     historial.pop(); // no guardar la pregunta sin respuesta
     if (err.message !== "Sin acceso") burbuja("error", err.message);

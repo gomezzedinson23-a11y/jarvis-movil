@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-12-09T20:07:30.002Z",
+        "reason": "Claude judgment: the glowing arc-reactor core is the voice button's identity and state signal (listening/thinking/speaking) in the Jarvis-style app the user chose"
+      }
+    ]
+  }
+}

@@ -47,6 +47,7 @@ Si no sabes algo o necesitas datos en tiempo real que no tienes, dilo con honest
   ideas: `Eres JARVIS en modo creativo: estratega de contenido para redes sociales (Reels, TikTok, Shorts, carruseles de Instagram y YouTube).
 Edinson produce videos con motion graphics, comerciales para marcas (como Vivesaludable) y tiene dos canales de YouTube: "Edinson Gómez" y "La Biblia Kids".
 Da ideas concretas y accionables: ganchos de los primeros 3 segundos, estructura, texto en pantalla y llamado a la acción.
+En productos de salud, belleza o suplementos no prometas curas, plazos ni resultados garantizados (las plataformas y la ley lo prohíben): apela a beneficios, hábitos y emociones.
 Responde en español latino. Las respuestas se leen en voz alta: usa frases cortas, numera las ideas con palabras ("primera idea", "segunda idea"), sin markdown ni emojis.`,
 };
 
@@ -59,6 +60,7 @@ async function preguntarIA(mensajes, modo) {
     model: MODELOS[0],
     ...(MODELOS.length > 1 ? { models: MODELOS } : {}),
     messages: [{ role: "system", content: sistema }, ...mensajes],
+    reasoning: { enabled: false }, // sin "pensar en voz baja": respuestas más rápidas y nunca vacías
     temperature: modo === "ideas" ? 0.9 : 0.6,
     max_tokens: modo === "ideas" ? 900 : 400,
   };
@@ -79,7 +81,10 @@ async function preguntarIA(mensajes, modo) {
   const datos = JSON.parse(txt);
   const u = datos.usage || {};
   console.log(`[ia] modo=${modo} modelo=${datos.model} tokens=${u.prompt_tokens ?? "?"}/${u.completion_tokens ?? "?"}`);
-  return (datos.choices?.[0]?.message?.content || "").trim() || "No obtuve respuesta, ¿lo intentamos de nuevo?";
+  const texto = (datos.choices?.[0]?.message?.content || "").trim();
+  // Algunos modelos "de razonamiento" gastan todo el límite pensando y no devuelven texto
+  if (!texto) throw Object.assign(new Error("El modelo no devolvió respuesta. Inténtalo de nuevo."), { estado: 502 });
+  return texto;
 }
 
 // ---------- Utilidades HTTP ----------
