@@ -165,7 +165,8 @@ function leerCuerpo(req, limite = 200_000) {
 // Comparación de contraseñas en tiempo constante + freno a intentos repetidos
 const fallos = new Map();
 function claveValida(req) {
-  const ip = req.socket.remoteAddress || "?";
+  // Detrás de "tailscale serve" todo llega desde 127.0.0.1: usar la IP real del dispositivo que envía Tailscale
+  const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress || "?";
   const f = fallos.get(ip);
   if (f && f.n >= 5 && Date.now() - f.t < 5 * 60_000) return "bloqueado";
   const dada = Buffer.from(String(req.headers["x-jarvis-clave"] || ""));
@@ -195,6 +196,12 @@ function servirEstatico(req, res) {
 
 // ---------- Rutas ----------
 const servidor = http.createServer(async (req, res) => {
+  // Registro breve de visitas (sin contraseñas ni contenido): ayuda a ver si el celular llega
+  const desde = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress).split(",")[0];
+  const disp = /Android/i.test(req.headers["user-agent"] || "") ? "android" : "pc";
+  res.on("finish", () => {
+    if (req.url.startsWith("/api/") || req.url === "/") console.log(`[web] ${disp}/${desde} ${req.method} ${req.url} → ${res.statusCode}`);
+  });
   try {
     if (req.url.startsWith("/api/")) {
       const v = claveValida(req);
