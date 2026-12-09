@@ -1,0 +1,58 @@
+# Compila la APK de Jarvis en los servidores de GitHub (gratis) y la publica en "Releases" → "Jarvis (última)".
+# Se ejecuta sola cuando cambia la carpeta android/, o a mano desde la pestaña Actions → "Compilar APK" → Run workflow.
+name: Compilar APK
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/apk.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Contraseña de la llave de firma. El repositorio es PRIVADO; la llave solo sirve para firmar esta app.
+  LLAVE_PASS: jarvis-movil-firma
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      # La primera vez crea la llave de firma y la guarda en el repositorio.
+      # Así cada APK nueva se instala ENCIMA de la anterior (misma firma).
+      - name: Llave de firma
+        run: |
+          if [ ! -f android/jarvis.keystore ]; then
+            keytool -genkeypair -keystore android/jarvis.keystore -alias jarvis -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$LLAVE_PASS" -keypass "$LLAVE_PASS" -dname "CN=Jarvis, O=Edinson"
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add android/jarvis.keystore
+            git commit -m "Llave de firma de la APK [skip ci]"
+            git push
+          fi
+
+      - name: Compilar
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk jarvis.apk
+          gh release delete ultima --yes --cleanup-tag || true
+          gh release create ultima jarvis.apk --title "Jarvis (última)" \
+            --notes "Compilación ${{ github.run_number }}. En el celular: descarga jarvis.apk e instálala (permite 'orígenes desconocidos' la primera vez)."

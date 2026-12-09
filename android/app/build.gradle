@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Número de versión = número de compilación en GitHub (cada APK nueva se instala encima de la anterior)
+def compilacion = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+
+android {
+    namespace 'com.edinson.jarvis'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.edinson.jarvis'
+        minSdk 26
+        targetSdk 34
+        versionCode compilacion
+        versionName "1.0.${compilacion}"
+    }
+
+    signingConfigs {
+        release {
+            // La llave se crea en la primera compilación en la nube (ver apk.yml)
+            storeFile rootProject.file('jarvis.keystore')
+            storePassword System.getenv('LLAVE_PASS')
+            keyAlias 'jarvis'
+            keyPassword System.getenv('LLAVE_PASS')
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

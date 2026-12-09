@@ -43,14 +43,71 @@ const hoy = () =>
 const PERSONALIDAD = {
   asistente: `Eres JARVIS, el asistente personal de voz de Edinson. Hablas en español latino, con tono cercano, seguro y un toque de humor elegante.
 Tus respuestas se leen en voz alta: sé breve (2 a 4 frases salvo que te pidan más), sin listas largas, sin tablas, sin emojis ni formato markdown.
-Si no sabes algo o necesitas datos en tiempo real que no tienes, dilo con honestidad.
-Todavía NO puedes crear alarmas, recordatorios ni ejecutar acciones en el PC o el celular: si te lo piden, no finjas que lo hiciste; di que esa función llega pronto y sugiere usar el reloj del celular mientras tanto.`,
+Si no sabes algo o necesitas datos en tiempo real que no tienes, dilo con honestidad.`,
   ideas: `Eres JARVIS en modo creativo: estratega de contenido para redes sociales (Reels, TikTok, Shorts, carruseles de Instagram y YouTube).
 Usa el perfil de Edinson (clientes, canales, estilos que le gustan) para que las ideas encajen con su trabajo.
 Da ideas concretas y accionables: ganchos de los primeros 3 segundos, estructura, texto en pantalla y llamado a la acción.
 En productos de salud, belleza o suplementos no prometas curas, plazos ni resultados garantizados (las plataformas y la ley lo prohíben): apela a beneficios, hábitos y emociones.
 Responde en español latino. Las respuestas se leen en voz alta: usa frases cortas, numera las ideas con palabras ("primera idea", "segunda idea"), sin markdown ni emojis.`,
 };
+
+// ---------- Acciones en el celular (solo en la app Android) ----------
+const ACCIONES_APP = `### Acciones en el celular
+Estás dentro de la app Android de Edinson y puedes ejecutar acciones reales en su celular.
+Cuando te pida una de estas cosas, responde con UNA frase corta confirmando y, en una línea aparte al final, escribe exactamente:
+ACCION: {json}
+Formatos permitidos (json en una sola línea, comillas dobles):
+- Alarma: {"tipo":"alarma","hora":6,"minuto":30,"etiqueta":"Gimnasio"}  (hora 0-23, formato 24 h)
+- Temporizador: {"tipo":"temporizador","segundos":600,"etiqueta":"Arroz"}
+- Abrir una app: {"tipo":"abrir_app","app":"Instagram"}
+- Llamar: {"tipo":"llamar","contacto":"Mamá"}  (nombre del contacto o número)
+- WhatsApp: {"tipo":"whatsapp","contacto":"Juan","mensaje":"Ya voy"}
+- Linterna: {"tipo":"linterna","encender":true}
+- Volumen: {"tipo":"volumen","nivel":50}  (0 a 100)
+Reglas: para "en 20 minutos" o "a las 6 de la tarde" calcula la hora con la fecha y hora actual. Un recordatorio para hoy o mañana es una alarma con etiqueta.
+Si piden algo que no está en la lista, di con honestidad que aún no puedes hacerlo. Nunca digas que hiciste algo sin añadir la línea ACCION.`;
+
+const SIN_ACCIONES = `Desde aquí (navegador) no puedes crear alarmas ni controlar el celular o el PC: si te lo piden, no finjas que lo hiciste; di que eso funciona en la app Android de Jarvis.`;
+
+const TIPOS_ACCION = new Set(["alarma", "temporizador", "abrir_app", "llamar", "whatsapp", "linterna", "volumen"]);
+const entero = (v, min, max) => Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
+
+function validarAccion(a) {
+  if (!a || typeof a !== "object" || !TIPOS_ACCION.has(a.tipo)) return null;
+  const texto = (v) => (typeof v === "string" ? v.slice(0, 200) : "");
+  switch (a.tipo) {
+    case "alarma":
+      return entero(a.hora, 0, 23) && entero(a.minuto ?? 0, 0, 59) ? { tipo: a.tipo, hora: Number(a.hora), minuto: Number(a.minuto ?? 0), etiqueta: texto(a.etiqueta) } : null;
+    case "temporizador":
+      return entero(a.segundos, 1, 86400) ? { tipo: a.tipo, segundos: Number(a.segundos), etiqueta: texto(a.etiqueta) } : null;
+    case "abrir_app":
+      return texto(a.app) ? { tipo: a.tipo, app: texto(a.app) } : null;
+    case "llamar":
+      return texto(a.contacto) ? { tipo: a.tipo, contacto: texto(a.contacto) } : null;
+    case "whatsapp":
+      return texto(a.contacto) ? { tipo: a.tipo, contacto: texto(a.contacto), mensaje: texto(a.mensaje) } : null;
+    case "linterna":
+      return { tipo: a.tipo, encender: a.encender !== false };
+    case "volumen":
+      return entero(a.nivel, 0, 100) ? { tipo: a.tipo, nivel: Number(a.nivel) } : null;
+  }
+  return null;
+}
+
+// Separa las líneas "ACCION: {...}" del texto que se lee en voz alta
+function extraerAcciones(texto) {
+  const acciones = [];
+  const limpio = texto
+    .replace(/[*`]*ACCI[OÓ]N[*`]*\s*:\s*`*\s*(\{[^\n]*\})\s*`*/gi, (_, json) => {
+      try {
+        const a = validarAccion(JSON.parse(json));
+        if (a) acciones.push(a);
+      } catch {}
+      return "";
+    })
+    .trim();
+  return { texto: limpio || (acciones.length ? "Listo." : ""), acciones };
+}
 
 // ---------- Contexto personal (se lee en cada mensaje: editar los archivos no requiere reiniciar) ----------
 const PERFIL = path.join(RAIZ, "perfil.md");
@@ -91,16 +148,17 @@ function contexto() {
 }
 
 // ---------- OpenRouter ----------
-async function preguntarIA(mensajes, modo) {
+async function preguntarIA(mensajes, modo, esApp) {
   const clave = process.env.OPENROUTER_API_KEY;
   if (!clave) throw Object.assign(new Error("Falta la clave de OpenRouter en el archivo .env del PC."), { estado: 503 });
-  const sistema = `${PERSONALIDAD[modo] || PERSONALIDAD.asistente}\n\n${contexto()}\n\nFecha y hora actual: ${hoy()}.`;
+  const acciones = modo === "asistente" ? (esApp ? ACCIONES_APP : SIN_ACCIONES) : "";
+  const sistema = `${PERSONALIDAD[modo] || PERSONALIDAD.asistente}\n\n${acciones}\n\n${contexto()}\n\nFecha y hora actual: ${hoy()}.`;
   const cuerpo = {
     model: MODELOS[0],
     ...(MODELOS.length > 1 ? { models: MODELOS } : {}),
     messages: [{ role: "system", content: sistema }, ...mensajes],
     reasoning: { enabled: false }, // sin "pensar en voz baja": respuestas más rápidas y nunca vacías
-    temperature: modo === "ideas" ? 0.9 : 0.6,
+    temperature: modo === "ideas" ? 0.9 : 0.4,
     max_tokens: modo === "ideas" ? 900 : 400,
   };
   const r = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -123,7 +181,7 @@ async function preguntarIA(mensajes, modo) {
   const texto = (datos.choices?.[0]?.message?.content || "").trim();
   // Algunos modelos "de razonamiento" gastan todo el límite pensando y no devuelven texto
   if (!texto) throw Object.assign(new Error("El modelo no devolvió respuesta. Inténtalo de nuevo."), { estado: 502 });
-  return texto;
+  return esApp && modo === "asistente" ? extraerAcciones(texto) : { texto, acciones: [] };
 }
 
 // ---------- Utilidades HTTP ----------
@@ -218,8 +276,10 @@ const servidor = http.createServer(async (req, res) => {
           .slice(-12) // solo los últimos 12 mensajes: ahorra tokens
           .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
         if (!limpios.length || limpios.at(-1).role !== "user") return enviarJSON(res, 400, { error: "No hay mensaje que responder." });
-        const respuesta = await preguntarIA(limpios, modo === "ideas" ? "ideas" : "asistente");
-        return enviarJSON(res, 200, { respuesta });
+        const esApp = req.headers["x-jarvis-cliente"] === "android-app";
+        const { texto, acciones } = await preguntarIA(limpios, modo === "ideas" ? "ideas" : "asistente", esApp);
+        if (acciones.length) console.log(`[accion] ${acciones.map((a) => a.tipo).join(", ")}`);
+        return enviarJSON(res, 200, { respuesta: texto, acciones });
       }
       return enviarJSON(res, 404, { error: "Ruta desconocida" });
     }

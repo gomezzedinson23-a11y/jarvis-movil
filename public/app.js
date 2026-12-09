@@ -1,5 +1,7 @@
 // JARVIS — app del navegador: voz (Web Speech API), chat y modos.
+// Dentro de la app Android existe window.JarvisAndroid: voz nativa y acciones en el celular.
 const $ = (s) => document.querySelector(s);
+const nativo = window.JarvisAndroid || null;
 const app = $("#app");
 const chat = $("#chat");
 const estado = $("#estado");
@@ -22,7 +24,7 @@ let ocupado = false;
 async function api(ruta, cuerpo) {
   const r = await fetch(ruta, {
     method: cuerpo ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", "X-Jarvis-Clave": guardado.clave },
+    headers: { "Content-Type": "application/json", "X-Jarvis-Clave": guardado.clave, "X-Jarvis-Cliente": nativo ? "android-app" : "web" },
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
   });
   const datos = await r.json().catch(() => ({}));
@@ -102,10 +104,17 @@ async function enviar(texto) {
   burbuja("user", texto);
   ponerEstado("pensando", "Pensando…");
   try {
-    const { respuesta } = await api("/api/chat", { mensajes: historial, modo: guardado.modo });
+    const { respuesta, acciones = [] } = await api("/api/chat", { mensajes: historial, modo: guardado.modo });
     historial.push({ role: "assistant", content: respuesta });
     guardado.guardarHistorial(guardado.modo, historial);
     burbuja("assistant", respuesta);
+    for (const a of acciones) {
+      let resultado = "Esta acción solo funciona en la app Android de Jarvis.";
+      if (nativo) {
+        try { resultado = nativo.ejecutar(JSON.stringify(a)); } catch (e) { resultado = "No pude hacerlo: " + e.message; }
+      }
+      burbuja("accion", resultado);
+    }
     ponerEstado("", "Toca el núcleo y habla"); // si la voz arranca, onstart cambia a "hablando"
     if (guardado.voz) hablar(respuesta);
   } catch (err) {
@@ -137,6 +146,7 @@ if ("speechSynthesis" in window) {
 }
 
 function hablar(texto) {
+  if (nativo) return nativo.hablar(quitarMarkdown(texto)); // voz de Android; avisa con jarvisVoz()
   if (!("speechSynthesis" in window)) return ponerEstado("", "Toca el núcleo y habla");
   callar();
   const u = new SpeechSynthesisUtterance(quitarMarkdown(texto));
@@ -148,6 +158,7 @@ function hablar(texto) {
   speechSynthesis.speak(u);
 }
 function callar() {
+  if (nativo) return nativo.callar();
   if ("speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
 }
 
@@ -186,9 +197,30 @@ if (Reconocimiento) {
   };
 }
 
+// Eventos de la voz nativa (los llama la app Android)
+const ERRORES_VOZ_ANDROID = {
+  "6": "No te escuché. Toca y vuelve a intentar.",
+  "7": "No te entendí. Toca y repite, por favor.",
+  "9": "Permite el micrófono para hablar conmigo.",
+  permiso: "Permite el micrófono para hablar conmigo.",
+  "no-disponible": "Este celular no tiene reconocimiento de voz (instala la app de Google).",
+};
+window.jarvisVoz = (tipo, texto) => {
+  if (tipo === "inicio") { escuchando = true; ponerEstado("escuchando", "Escuchando…"); }
+  else if (tipo === "parcial") { if (texto) estado.textContent = texto; }
+  else if (tipo === "final") { escuchando = false; if (texto.trim()) enviar(texto); else ponerEstado("", "No te escuché. Toca y vuelve a intentar."); }
+  else if (tipo === "error") { escuchando = false; ponerEstado("", ERRORES_VOZ_ANDROID[texto] || `Error de micrófono (${texto}).`); }
+  else if (tipo === "habla-inicio") ponerEstado("hablando", "Hablando… (toca para callarme)");
+  else if (tipo === "habla-fin") ponerEstado("", "Toca el núcleo y habla");
+};
+
 $("#btn-mic").addEventListener("click", () => {
   if (app.dataset.estado === "hablando") { callar(); return ponerEstado("", "Toca el núcleo y habla"); }
   if (ocupado) return;
+  if (nativo) {
+    if (escuchando) { nativo.detener(); escuchando = false; return ponerEstado("", "Toca el núcleo y habla"); }
+    return nativo.escuchar();
+  }
   if (!rec) return ponerEstado("", "Este navegador no reconoce voz. Usa Chrome, o escribe abajo.");
   if (escuchando) return rec.stop();
   callar();

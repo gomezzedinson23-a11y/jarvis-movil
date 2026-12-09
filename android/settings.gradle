@@ -1,0 +1,17 @@
+// App Android de Jarvis. Se compila en GitHub Actions (.github/workflows/apk.yml), no en el PC.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "Jarvis"
+include ':app'
