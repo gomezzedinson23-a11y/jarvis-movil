@@ -104,3 +104,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .anillo, .centro { animation: none !important; }
 }
+
+/* Opciones que solo existen en la app Android */
+.zona-celular { display: flex; flex-direction: column; border-top: 1px solid var(--borde); margin-top: 4px; padding-top: 4px; }

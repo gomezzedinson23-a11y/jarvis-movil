@@ -10,6 +10,7 @@ Necesita un archivo .env en la raíz del proyecto (NUNCA se sube a Git):
   OPENROUTER_MODELOS=               opcional; vacío = solo modelos gratuitos (nunca gasta)
   JARVIS_CLAVE=                     contraseña que pedirá la app (obligatoria)
   PUERTO=3333                       opcional
+  PICOVOICE_ACCESS_KEY=             opcional; para decir "Jarvis" con la app cerrada (picovoice.ai)
 
 Qué hace:
   - Sirve la app web de la carpeta public/.
@@ -21,6 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { ordenDirecta } from "./ordenes.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLICO = path.join(RAIZ, "public");
@@ -63,7 +65,7 @@ Formatos permitidos (json en una sola línea, comillas dobles):
 - Llamar: {"tipo":"llamar","contacto":"Mamá"}  (nombre del contacto o número)
 - WhatsApp: {"tipo":"whatsapp","contacto":"Juan","mensaje":"Ya voy"}
 - Linterna: {"tipo":"linterna","encender":true}
-- Volumen: {"tipo":"volumen","nivel":50}  (0 a 100)
+- Volumen: {"tipo":"volumen","nivel":50}  (0 a 100)  o  {"tipo":"volumen","cambio":"subir"} / {"tipo":"volumen","cambio":"bajar"}
 Reglas: para "en 20 minutos" o "a las 6 de la tarde" calcula la hora con la fecha y hora actual. Un recordatorio para hoy o mañana es una alarma con etiqueta.
 Si piden algo que no está en la lista, di con honestidad que aún no puedes hacerlo. Nunca digas que hiciste algo sin añadir la línea ACCION.`;
 
@@ -89,6 +91,7 @@ function validarAccion(a) {
     case "linterna":
       return { tipo: a.tipo, encender: a.encender !== false };
     case "volumen":
+      if (a.cambio === "subir" || a.cambio === "bajar") return { tipo: a.tipo, cambio: a.cambio };
       return entero(a.nivel, 0, 100) ? { tipo: a.tipo, nivel: Number(a.nivel) } : null;
   }
   return null;
@@ -267,6 +270,12 @@ const servidor = http.createServer(async (req, res) => {
       if (v === "bloqueado") return enviarJSON(res, 429, { error: "Demasiados intentos. Espera 5 minutos." });
       if (!v) return enviarJSON(res, 401, { error: "Contraseña incorrecta." });
 
+      // Clave de Picovoice (palabra "Jarvis" con la app cerrada): vive en el .env del PC y solo se entrega a la app Android
+      if (req.method === "GET" && req.url === "/api/palabra-clave") {
+        if (req.headers["x-jarvis-cliente"] !== "android-app") return enviarJSON(res, 403, { error: "Solo para la app Android." });
+        return enviarJSON(res, 200, { clave: (process.env.PICOVOICE_ACCESS_KEY || "").trim() });
+      }
+
       if (req.method === "GET" && req.url === "/api/estado") return enviarJSON(res, 200, { ok: true, ia: !!process.env.OPENROUTER_API_KEY });
 
       if (req.method === "POST" && req.url === "/api/chat") {
@@ -277,6 +286,13 @@ const servidor = http.createServer(async (req, res) => {
           .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
         if (!limpios.length || limpios.at(-1).role !== "user") return enviarJSON(res, 400, { error: "No hay mensaje que responder." });
         const esApp = req.headers["x-jarvis-cliente"] === "android-app";
+        // Órdenes comunes del celular: se reconocen aquí mismo (siempre se cumplen y no gastan IA)
+        const directa = esApp && modo !== "ideas" ? ordenDirecta(limpios.at(-1).content) : null;
+        const accionDirecta = directa && validarAccion(directa.accion);
+        if (accionDirecta) {
+          console.log(`[accion] ${accionDirecta.tipo} (directa)`);
+          return enviarJSON(res, 200, { respuesta: directa.texto, acciones: [accionDirecta] });
+        }
         const { texto, acciones } = await preguntarIA(limpios, modo === "ideas" ? "ideas" : "asistente", esApp);
         if (acciones.length) console.log(`[accion] ${acciones.map((a) => a.tipo).join(", ")}`);
         return enviarJSON(res, 200, { respuesta: texto, acciones });

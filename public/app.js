@@ -19,6 +19,9 @@ const guardado = {
 
 let historial = guardado.historial(guardado.modo);
 let ocupado = false;
+let pendiente = null;          // WhatsApp esperando el "sí" del usuario
+let escucharTrasHablar = false; // tras preguntar "¿lo envío?", abrir el micrófono solo
+let escucharAlEntrar = false;   // la app se abrió con "Jarvis" o con el botón de asistente
 
 // ---------- Servidor ----------
 async function api(ruta, cuerpo) {
@@ -59,6 +62,8 @@ function mostrarApp() {
   app.hidden = false;
   pintarModo();
   pintarChat();
+  pintarCelular();
+  if (escucharAlEntrar) { escucharAlEntrar = false; escucharAhora(); }
 }
 
 // ---------- Chat ----------
@@ -94,9 +99,43 @@ function ponerEstado(e, texto) {
   estado.textContent = texto;
 }
 
+// ---------- Confirmación de WhatsApp ----------
+const sinTildes = (t) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[¡!¿?.,]/g, " ").trim();
+const ES_SI = /^(si|sip|dale|claro|envialo|enviar|envia|mandalo|ok|okay|hazlo|correcto|de una|listo|confirmo|adelante|por supuesto|exacto)/;
+const ES_NO = /^(no|nop|cancela|cancelar|cancelalo|espera|mejor no|nada|olvidalo|detente)/;
+
+function preguntarEnvio(a) {
+  pendiente = a;
+  const pregunta = `¿Le envío a ${a.contacto}: «${a.mensaje}»?`;
+  burbuja("assistant", pregunta);
+  if (guardado.voz) { escucharTrasHablar = true; hablar(`¿Le envío a ${a.contacto}: ${a.mensaje}?`); }
+  else escucharAhora();
+}
+
+function responderPendiente(texto) {
+  const r = sinTildes(texto);
+  const a = pendiente;
+  pendiente = null;
+  if (ES_SI.test(r)) {
+    burbuja("user", texto);
+    let resultado;
+    try { resultado = nativo.ejecutar(JSON.stringify({ ...a, enviar: true })); } catch (e) { resultado = "No pude hacerlo: " + e.message; }
+    burbuja("accion", resultado);
+    return true;
+  }
+  if (ES_NO.test(r)) {
+    burbuja("user", texto);
+    burbuja("accion", "✋ Mensaje cancelado.");
+    if (guardado.voz) hablar("Cancelado.");
+    return true;
+  }
+  return false; // otra cosa: se trata como una orden nueva
+}
+
 async function enviar(texto) {
   texto = texto.trim();
   if (!texto || ocupado) return;
+  if (pendiente && nativo && responderPendiente(texto)) return;
   ocupado = true;
   callar();
   if (!historial.length) chat.replaceChildren();
@@ -107,8 +146,10 @@ async function enviar(texto) {
     const { respuesta, acciones = [] } = await api("/api/chat", { mensajes: historial, modo: guardado.modo });
     historial.push({ role: "assistant", content: respuesta });
     guardado.guardarHistorial(guardado.modo, historial);
-    burbuja("assistant", respuesta);
+    const whatsapp = nativo && acciones.find((a) => a.tipo === "whatsapp");
+    if (!whatsapp) burbuja("assistant", respuesta);
     for (const a of acciones) {
+      if (a === whatsapp) continue;
       let resultado = "Esta acción solo funciona en la app Android de Jarvis.";
       if (nativo) {
         try { resultado = nativo.ejecutar(JSON.stringify(a)); } catch (e) { resultado = "No pude hacerlo: " + e.message; }
@@ -116,7 +157,8 @@ async function enviar(texto) {
       burbuja("accion", resultado);
     }
     ponerEstado("", "Toca el núcleo y habla"); // si la voz arranca, onstart cambia a "hablando"
-    if (guardado.voz) hablar(respuesta);
+    if (whatsapp) preguntarEnvio(whatsapp);
+    else if (guardado.voz) hablar(respuesta);
   } catch (err) {
     historial.pop(); // no guardar la pregunta sin respuesta
     if (err.message !== "Sin acceso") burbuja("error", err.message);
@@ -211,7 +253,26 @@ window.jarvisVoz = (tipo, texto) => {
   else if (tipo === "final") { escuchando = false; if (texto.trim()) enviar(texto); else ponerEstado("", "No te escuché. Toca y vuelve a intentar."); }
   else if (tipo === "error") { escuchando = false; ponerEstado("", ERRORES_VOZ_ANDROID[texto] || `Error de micrófono (${texto}).`); }
   else if (tipo === "habla-inicio") ponerEstado("hablando", "Hablando… (toca para callarme)");
-  else if (tipo === "habla-fin") ponerEstado("", "Toca el núcleo y habla");
+  else if (tipo === "habla-fin") {
+    ponerEstado("", "Toca el núcleo y habla");
+    if (escucharTrasHablar) { escucharTrasHablar = false; escucharAhora(); }
+  }
+  else if (tipo === "enviado") {
+    burbuja("accion", `✅ Enviado a ${texto}`);
+    if (guardado.voz) hablar("Listo, mensaje enviado.");
+  }
+  else if (tipo === "aviso") burbuja("accion", texto);
+};
+
+function escucharAhora() {
+  if (!nativo || app.hidden || ocupado) return;
+  callar();
+  nativo.escuchar();
+}
+// La app Android la llama cuando se abre con la palabra "Jarvis" o con el botón de asistente
+window.jarvisEscuchar = () => {
+  if (app.hidden) escucharAlEntrar = true;
+  else escucharAhora();
 };
 
 $("#btn-mic").addEventListener("click", () => {
@@ -253,6 +314,38 @@ $("#btn-borrar").addEventListener("click", () => {
   menu.hidden = true;
   pintarChat();
 });
+// ---------- Opciones del celular (solo en la app Android) ----------
+function pintarCelular() {
+  if (!nativo) return;
+  $("#zona-celular").hidden = false;
+  let e = {};
+  try { e = JSON.parse(nativo.estado()); } catch {}
+  $("#opt-palabra").checked = !!e.palabra;
+  $("#btn-accesibilidad").textContent = e.accesibilidad ? "WhatsApp automático: activado ✓" : "Activar WhatsApp automático";
+}
+$("#opt-palabra").addEventListener("change", async (ev) => {
+  menu.hidden = true;
+  if (!ev.target.checked) { burbuja("accion", nativo.palabraClave(false, "")); return pintarCelular(); }
+  try {
+    const { clave } = await api("/api/palabra-clave");
+    if (!clave) burbuja("error", "Falta PICOVOICE_ACCESS_KEY en el archivo .env del PC.");
+    else {
+      burbuja("accion", nativo.palabraClave(true, clave));
+      // El detector arranca en segundo plano: si la clave falla, avisarlo
+      setTimeout(() => {
+        try { const e = JSON.parse(nativo.estado()); if (e.error) burbuja("error", e.error); } catch {}
+        pintarCelular();
+      }, 3000);
+    }
+  } catch (err) { burbuja("error", err.message); }
+  pintarCelular();
+});
+$("#btn-accesibilidad").addEventListener("click", () => {
+  menu.hidden = true;
+  burbuja("accion", nativo.abrirAccesibilidad());
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !app.hidden) pintarCelular(); });
+
 $("#btn-salir").addEventListener("click", () => { menu.hidden = true; callar(); cerrarSesion(); });
 
 // ---------- Inicio ----------

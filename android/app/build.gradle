@@ -44,3 +44,8 @@ android {
         abortOnError false
     }
 }
+
+dependencies {
+    // Detector de la palabra "Jarvis" que funciona dentro del celular (picovoice.ai)
+    implementation "ai.picovoice:porcupine-android:3.0.+"
+}

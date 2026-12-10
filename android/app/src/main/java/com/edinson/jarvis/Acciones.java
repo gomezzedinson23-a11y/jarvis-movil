@@ -42,9 +42,9 @@ class Acciones {
                 case "temporizador": return temporizador(o);
                 case "abrir_app": return abrirApp(o.optString("app"));
                 case "llamar": return llamar(o.optString("contacto"));
-                case "whatsapp": return whatsapp(o.optString("contacto"), o.optString("mensaje"));
+                case "whatsapp": return whatsapp(o.optString("contacto"), o.optString("mensaje"), o.optBoolean("enviar", false));
                 case "linterna": return linterna(o.optBoolean("encender", true));
-                case "volumen": return volumen(o.optInt("nivel", 50));
+                case "volumen": return o.has("cambio") ? cambiarVolumen("subir".equals(o.optString("cambio"))) : volumen(o.optInt("nivel", 50));
                 default: return "Todavía no sé hacer eso.";
             }
         } catch (Exception e) {
@@ -110,15 +110,24 @@ class Acciones {
         return "📞 Número listo: toca llamar (acepta el permiso para que la próxima vez llame directo).";
     }
 
-    private String whatsapp(String contacto, String mensaje) {
+    /** enviar=true: el usuario ya confirmó por voz; si la Accesibilidad está activa, se envía solo. */
+    private String whatsapp(String contacto, String mensaje, boolean enviar) {
         String numero = numeroDe(contacto);
         if (numero != null) {
             String digitos = numero.replaceAll("[^0-9]", "");
             if (digitos.length() == 10 && digitos.startsWith("3")) digitos = "57" + digitos; // celular de Colombia
-            a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + digitos + "?text=" + Uri.encode(mensaje))));
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + digitos + "&text=" + Uri.encode(mensaje)));
+            String paquete = instalado("com.whatsapp") ? "com.whatsapp" : instalado("com.whatsapp.w4b") ? "com.whatsapp.w4b" : null;
+            if (paquete != null) i.setPackage(paquete);
+            boolean automatico = enviar && paquete != null && EnviadorWhatsApp.activo(a);
+            if (automatico) EnviadorWhatsApp.esperarEnvio(contacto);
+            a.startActivity(i);
+            if (automatico) return "💬 Enviando a " + contacto + "…";
+            if (enviar) return "💬 Mensaje listo para " + contacto + ": toca enviar. (Para que lo envíe yo solo, activa «WhatsApp automático» en el menú ⋯)";
             return "💬 Mensaje listo para " + contacto + ": toca enviar.";
         }
         if (a.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return aviso;
+        if (enviar) return "💬 No encontré a " + contacto + " en tus contactos. Dime el nombre como está guardado.";
         // Sin número: abrir WhatsApp con el texto y que el usuario elija el chat
         Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, mensaje).setPackage("com.whatsapp");
         a.startActivity(i);
@@ -145,7 +154,24 @@ class Acciones {
         return "🔊 Volumen al " + nivel + "%";
     }
 
+    private String cambiarVolumen(boolean subir) {
+        AudioManager am = a.getSystemService(AudioManager.class);
+        for (int i = 0; i < 2; i++) // dos pasos para que se note
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, subir ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, i == 1 ? AudioManager.FLAG_SHOW_UI : 0);
+        int nivel = Math.round(100f * am.getStreamVolume(AudioManager.STREAM_MUSIC) / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        return "🔊 Volumen al " + nivel + "%";
+    }
+
     // ---------- Ayudas ----------
+
+    private boolean instalado(String paquete) {
+        try {
+            a.getPackageManager().getPackageInfo(paquete, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
 
     /** Número de teléfono a partir de un número escrito o del nombre de un contacto. null si no se pudo (ver aviso). */
     private String numeroDe(String contacto) {

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accesibilidad_desc">Permite que Jarvis pulse \"Enviar\" en WhatsApp por ti, solo justo después de que confirmes el mensaje por voz. No lee ni guarda tus chats.</string>
+</resources>

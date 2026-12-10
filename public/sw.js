@@ -1,6 +1,6 @@
 // Service worker mínimo: permite instalar Jarvis como app y abre la interfaz aunque la red vaya lenta.
 // La IA siempre necesita conexión con el PC; las rutas /api/ nunca se guardan en caché.
-const CACHE = "jarvis-v2";
+const CACHE = "jarvis-v3";
 const ARCHIVOS = ["/", "/index.html", "/style.css", "/app.js", "/icon.svg", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
